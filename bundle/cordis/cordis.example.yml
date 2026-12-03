@@ -1,0 +1,12 @@
+- insert:
+    - id: dsh-event-inbox-wake
+      name: '/absolute/path/to/bundle/cordis/wake.mjs'
+      config:
+        port: 8091
+        taskId: 'replace-with-existing-active-schedule-id'
+        sessionId: 'replace-with-existing-root-session-id'
+    - id: dsh-event-inbox-tools
+      name: '/absolute/path/to/bundle/cordis/tools.mjs'
+      config:
+        port: 8091
+        sessionId: 'replace-with-existing-root-session-id'
