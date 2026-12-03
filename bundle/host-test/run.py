@@ -15,21 +15,41 @@ BUNDLE = Path(__file__).resolve().parents[1]
 
 
 def main():
-    upstream = Path(sys.argv[1]).resolve()
+    args = sys.argv[1:]
+    if not args or len(args) not in (1, 3) or (len(args) == 3 and args[1] != "--installed"):
+        raise SystemExit("Usage: python3 -B run.py <upstream-dsh-dir> [--installed <install-dir>]")
+    upstream = Path(args[0]).resolve()
+    installed = Path(args[2]).resolve() if len(args) == 3 else None
     assert subprocess.check_output(["git", "-C", str(upstream), "rev-parse", "HEAD"],
                                    text=True).strip() == PIN
-    root = BUNDLE.parent / ".local-dsh" / ("run-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ"))
-    root.mkdir(mode=0o700, parents=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     module_dir = upstream / "packages/schedule/tool-schedule/.event-inbox"
     module_dir.mkdir(exist_ok=True)
-    for name in ("client.mjs", "tools.mjs", "wake.mjs"):
-        shutil.copyfile(BUNDLE / "cordis" / name, module_dir / name)
+    if installed is not None:
+        package = installed / "dsh-home/profiles/event-inbox/node_modules/dsh-event-inbox"
+        assert (installed / "installed-commit").is_file(), f"Missing install marker in {installed}"
+        assert (package / "cordis.patch.yml").is_file(), f"Missing installed bundle in {package}"
+        root = installed / f"verify-{stamp}"
+        root.mkdir(mode=0o700, parents=True)
+        for name in ("client.mjs", "tools.mjs", "wake.mjs"):
+            stale = module_dir / name
+            if stale.exists():
+                stale.unlink()
+    else:
+        root = BUNDLE.parent / ".local-dsh" / f"run-{stamp}"
+        root.mkdir(mode=0o700, parents=True)
+        for name in ("client.mjs", "tools.mjs", "wake.mjs"):
+            shutil.copyfile(BUNDLE / "cordis" / name, module_dir / name)
     for name in ("driver.mjs", "policy.mjs"):
         shutil.copyfile(BUNDLE / "host-test" / name, module_dir / name)
     print(f"Evidence directory: {root}", flush=True)
 
     def dsh(stage, inbox_port):
         env = {key: ENV[key] for key in ("PATH", "AGENT_TOKEN", "WAKE_TOKEN")}
+        if installed is not None:
+            env["DSH_HOST_PROFILE"] = "event-inbox"
+            env["DSH_HOST_HOME"] = str(installed / "dsh-home")
+            env["DSH_HOST_AGENTS_HOME"] = str(installed / "agents")
         path = root / f"{stage}.log"
         with path.open("w") as log:
             result = subprocess.run(

@@ -20,6 +20,12 @@ python3 -B bundle/host-test/run.py .local-dsh/upstream
 python3 -B bundle/acceptance.py
 ```
 
+若要直接验收通过 `install.sh` 从 GitHub 安装出来的 `event-inbox` profile（由 DSH 原生 bundle 层加载 `wake.mjs` 与 `tools.mjs`，不通过 `--patch` 注入），在干净测试安装目录上运行：
+
+```sh
+python3 -B <Bundle>/bundle/host-test/run.py .local-dsh/upstream --installed <测试安装目录>
+```
+
 验收通过时输出各阶段的 `DSH_HOST_PASS`。如 Node 不在 PATH，可用 `NODE_BINARY` 指定本机可执行文件。
 
 已验证的 SDK 源码方式使用本机编译的 `system.node`，无需构建 Web UI。

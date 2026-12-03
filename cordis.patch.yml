@@ -1,0 +1,14 @@
+- insert:
+    - id: dsh-event-inbox-wake
+      name: ./bundle/cordis/wake.mjs
+      disabled: !!js "!(process.env.DSH_INBOX_SCHEDULE_ID && process.env.DSH_INBOX_SESSION_ID)"
+      config:
+        port: !!js "Number(process.env.DSH_INBOX_PORT || 8091)"
+        taskId: !!js "process.env.DSH_INBOX_SCHEDULE_ID"
+        sessionId: !!js "process.env.DSH_INBOX_SESSION_ID"
+    - id: dsh-event-inbox-tools
+      name: ./bundle/cordis/tools.mjs
+      disabled: !!js "!process.env.DSH_INBOX_SESSION_ID"
+      config:
+        port: !!js "Number(process.env.DSH_INBOX_PORT || 8091)"
+        sessionId: !!js "process.env.DSH_INBOX_SESSION_ID"

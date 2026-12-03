@@ -1,0 +1,21 @@
+{
+  "name": "dsh-event-inbox",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": "0.2.3-alpha.3"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "bundle/",
+    "install.sh",
+    "README.md",
+    "third-party/"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

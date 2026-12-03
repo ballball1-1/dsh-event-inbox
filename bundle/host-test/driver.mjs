@@ -5,6 +5,10 @@ import { join } from "node:path";
 import { DeepSeekHarness } from "../../../sdk/client/src/index.ts";
 
 const [stage, root, portText] = process.argv.slice(2);
+const profile = process.env.DSH_HOST_PROFILE || "sdk";
+const dshHome = process.env.DSH_HOST_HOME || join(root, "dsh-home");
+const agentsHome = process.env.DSH_HOST_AGENTS_HOME || join(root, "agents");
+const useInstalledBundle = profile !== "sdk";
 const directory = import.meta.dirname;
 const fixed = "event-inbox-fixed";
 const other = "event-inbox-other";
@@ -96,22 +100,30 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const overlay = join(root, `${stage}.patch.yml`);
 const insert = [];
-if (stage !== "setup") insert.push({
+if (!useInstalledBundle && stage !== "setup") insert.push({
   id: "inbox-tools", name: join(directory, "tools.mjs"),
   config: { port: Number(portText), sessionId: fixed },
 });
 insert.push({ id: "inbox-test-policy", name: join(directory, "policy.mjs"),
   config: { stage, taskId, report: receiptReport } });
-if (stage === "review") insert.push({
+if (!useInstalledBundle && stage === "review") insert.push({
   id: "inbox-wake", name: join(directory, "wake.mjs"),
   config: { port: Number(portText), sessionId: fixed, taskId },
 });
 await writeFile(overlay, JSON.stringify([{ insert }]));
 const { PATH, WAKE_TOKEN, AGENT_TOKEN } = process.env;
+const bundleEnv = {};
+if (useInstalledBundle && stage !== "setup") {
+  bundleEnv.DSH_INBOX_PORT = portText;
+  bundleEnv.DSH_INBOX_SESSION_ID = fixed;
+}
+if (useInstalledBundle && stage === "review") {
+  bundleEnv.DSH_INBOX_SCHEDULE_ID = taskId;
+}
 const child = new DeepSeekHarness({
-  cwd: root, dshHome: join(root, "dsh-home"), patches: [overlay], model: "deepseek-v4-pro",
+  profile, cwd: root, dshHome, patches: [overlay], model: "deepseek-v4-pro",
   initializeTimeoutMs: 45_000, requestTimeoutMs: 45_000,
-  env: { PATH, WAKE_TOKEN, AGENT_TOKEN, DSH_AGENTS_HOME: join(root, "agents"),
+  env: { PATH, WAKE_TOKEN, AGENT_TOKEN, ...bundleEnv, DSH_AGENTS_HOME: agentsHome,
     DSH_PERMISSION_MODE: "workspace-write", DSH_PRIMARY_RUNTIME: "", DSH_TELEMETRY_DISABLED: "1",
     DEEPSEEK_API_KEY: "local-fixture", DEEPSEEK_BASE_URL: `http://127.0.0.1:${server.address().port}` },
 });
