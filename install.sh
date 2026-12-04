@@ -50,8 +50,58 @@ in_progress="$root/.installing"
 backup_dir=""
 
 version=$(DSH_HOME="$home" DSH_TELEMETRY_DISABLED=1 "$dsh" --version)
-[ "$version" = 0.2.3-alpha.3 ] ||
-  die "Expected DSH 0.2.3-alpha.3 (upstream 841f76d3c51966375ebed9b25512ebce4ac02079); got $version."
+python3 -c '
+import re, sys
+
+def parse_semver(text):
+    m = re.fullmatch(
+        r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+        r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+        r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?",
+        text.strip(),
+    )
+    if not m:
+        return None
+    major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    pre = None
+    if m.group(4) is not None:
+        pre = []
+        for part in m.group(4).split("."):
+            if part.isdigit():
+                if len(part) > 1 and part.startswith("0"):
+                    return None
+                pre.append((0, int(part)))
+            else:
+                pre.append((1, part))
+    return major, minor, patch, pre
+
+def cmp_pre(a, b):
+    if a is None and b is None:
+        return 0
+    if a is None:
+        return 1
+    if b is None:
+        return -1
+    for x, y in zip(a, b):
+        if x != y:
+            return -1 if x < y else 1
+    return -1 if len(a) < len(b) else (1 if len(a) > len(b) else 0)
+
+parsed = parse_semver(sys.argv[1])
+if not parsed:
+    sys.exit(1)
+major, minor, patch, pre = parsed
+min_pre = [(1, "alpha"), (0, 3)]
+if major != 0 or minor != 2 or patch < 3:
+    sys.exit(1)
+if patch == 3 and cmp_pre(pre, min_pre) < 0:
+    sys.exit(1)
+' "$version" ||
+  die "Expected DSH matching >=0.2.3-alpha.3 <0.3.0-0 (verified: 0.2.3-alpha.3); got $version."
+if [ "$version" != "0.2.3-alpha.3" ]; then
+  printf 'Notice: DSH %s is within declared compatibility range (>=0.2.3-alpha.3 <0.3.0-0); verified host version is 0.2.3-alpha.3.\n' \
+    "$version" >&2
+fi
 
 verify_installed() {
   python3 -c '
@@ -128,7 +178,7 @@ trap cleanup EXIT
 export DSH_HOME="$home" DSH_AGENTS_HOME="$root/agents"
 export DSH_TELEMETRY_DISABLED=1 DSH_PRIMARY_RUNTIME=''
 export GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-unset DSH_INBOX_PORT DSH_INBOX_SESSION_ID DSH_INBOX_SCHEDULE_ID WAKE_TOKEN AGENT_TOKEN WEBHOOK_SECRET
+unset DSH_INBOX_PORT DSH_INBOX_SESSION_ID DSH_INBOX_SCHEDULE_ID WAKE_TOKEN AGENT_TOKEN WEBHOOK_SECRET GITHUB_READ_TOKEN GITHUB_WRITE_TOKEN
 
 if [ "$mode" = "fresh" ]; then
   mkdir -- "$root"

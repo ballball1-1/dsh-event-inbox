@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "dsh": "0.2.3-alpha.3"
+    "dsh": ">=0.2.3-alpha.3 <0.3.0-0"
   },
   "files": [
     "cordis.patch.yml",
